@@ -4,20 +4,20 @@ import numpy as np
 import pandas as pd
 import torch
 
-from bytetracker import BYTETracker
-from bytetracker import byte_tracker
+from bytetracker_fixed import BYTETracker
+from bytetracker_fixed import byte_tracker
 
 
 # Place this script in: src/tracking/
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT_DIR = ROOT / "outputs" / "day19_residuals"
+OUTPUT_DIR = ROOT / "outputs" / "anomly_residuals" / "light"
 
 INPUT_CSV = ROOT / "outputs" / "bytetrack_detections_light_audit.csv"
 FUSED_CSV = ROOT / "outputs" / "fused_detections_light.csv"
-TRACKED_CSV = OUTPUT_DIR / "tracked_detections_light_B0_residuals_new.csv"
-RESIDUAL_CSV = OUTPUT_DIR / "prediction_residuals_light_B0_new.csv"
-TRAJECTORY_CSV = OUTPUT_DIR / "trajectory_light_B0_residuals_new.csv"
-SUMMARY_CSV = OUTPUT_DIR / "residual_summary_light_B0_new.csv"
+TRACKED_CSV = OUTPUT_DIR / "tracked_detections_light_B0_fixed.csv"
+RESIDUAL_CSV = OUTPUT_DIR / "prediction_residuals_light_B0_fixed.csv"
+TRAJECTORY_CSV = OUTPUT_DIR / "trajectory_light_B0_fixed.csv"
+SUMMARY_CSV = OUTPUT_DIR / "residual_summary_light_B0_fixed.csv"
 
 # Day 17/18 Light B0 parameters
 TRACK_THRESH = 0.45
@@ -212,12 +212,33 @@ def main():
         last_match_frame[int(track.track_id)] = int(current_frame)
 
     def instrumented_update(track, new_track, frame_id):
+        event_count_before = len(events)
+    
         record_match(track, new_track, "update")
-        return original_update(track, new_track, frame_id)
-
+        result = original_update(track, new_track, frame_id)
+    
+        if len(events) > event_count_before:
+            events[-1]["corrected_x"] = float(track.mean[0])
+            events[-1]["corrected_y"] = float(track.mean[1])
+            events[-1]["corrected_height"] = float(track.mean[3])
+    
+        return result
+    
+    
     def instrumented_re_activate(track, new_track, frame_id, new_id=False):
+        event_count_before = len(events)
+    
         record_match(track, new_track, "re_activate")
-        return original_re_activate(track, new_track, frame_id, new_id=new_id)
+        result = original_re_activate(
+            track, new_track, frame_id, new_id=new_id
+        )
+    
+        if len(events) > event_count_before:
+            events[-1]["corrected_x"] = float(track.mean[0])
+            events[-1]["corrected_y"] = float(track.mean[1])
+            events[-1]["corrected_height"] = float(track.mean[3])
+
+        return result
 
     tracker = BYTETracker(
         track_thresh=TRACK_THRESH,
