@@ -1,0 +1,21 @@
+{
+    "scene": "dark",
+    "original_track_count": 8,
+    "stitched_track_count": 5,
+    "selected_merges": 3,
+    "ambiguous_candidates_excluded": 0,
+    "synthetic_tests": "6/6 passed",
+    "duplicate_frame_stitched_id_pairs": 0,
+    "mapping": {
+        "1": 1,
+        "2": 1,
+        "5": 1,
+        "6": 1,
+        "3": 3,
+        "4": 4,
+        "7": 7,
+        "8": 8
+    },
+    "selected_merges_file": "outpust\\stitching\\selected_merges_dark.csv",
+    "stitched_output": "outpust\\stitching\\tracks_stitched_dark.csv"
+}
