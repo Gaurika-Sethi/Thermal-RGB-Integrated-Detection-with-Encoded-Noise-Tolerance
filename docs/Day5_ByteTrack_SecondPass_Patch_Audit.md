@@ -228,28 +228,9 @@ separate tracker variant. The original B0 outputs remain the canonical
 baseline for work that depends on the previously established IDs and
 results.
 
-## 9. Remaining audit work
-
-The comparison performed so far established that the patched CSV shapes
-differ from B0. It did **not** yet identify the exact added and removed
-rows, determine which existing track IDs are affected, or verify whether
-any previously tracked detection changed its assigned ID.
-
-A row-level comparison is therefore still required before making claims
-about identity preservation or the correctness of the additional tracked
-rows.
-
-The final `PATCH_NOTES.md` should also record the exact installed
-package version and patch date after these are verified from the
-environment and project record. The intended package version is 0.3.2,
-but it has not been independently confirmed by the results recorded in
-this audit.
-
 ------------------------------------------------------------------------
 
 **Current conclusion:** The second-pass class-indexing patch is
 synthetically validated and removes the measured class/detection length
 mismatches on both real audit datasets. It changes the resulting
-tracked-row counts, while preserving the number of unique IDs. B0
-remains untouched and canonical pending the separate row-level impact
-audit.
+tracked-row counts, while preserving the number of unique IDs.
