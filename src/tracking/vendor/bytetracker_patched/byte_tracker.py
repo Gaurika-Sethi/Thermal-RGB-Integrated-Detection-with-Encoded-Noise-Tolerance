@@ -5,26 +5,24 @@ from .basetrack import BaseTrack, TrackState
 from .kalman_filter import KalmanFilter
 
 
-def xyxy2tlwh(x):
-    """Convert [x1, y1, x2, y2] to top-left [x, y, w, h]."""
+def xywh2xyxy(x):
+    # Convert nx4 boxes from [x, y, w, h] to [x1, y1, x2, y2] where xy1=top-left, xy2=bottom-right
     y = x.clone() if isinstance(x, torch.Tensor) else np.copy(x)
-
-    y[:, 0] = x[:, 0]
-    y[:, 1] = x[:, 1]
-    y[:, 2] = x[:, 2] - x[:, 0]
-    y[:, 3] = x[:, 3] - x[:, 1]
-
+    y[:, 0] = x[:, 0] - x[:, 2] / 2  # top left x
+    y[:, 1] = x[:, 1] - x[:, 3] / 2  # top left y
+    y[:, 2] = x[:, 0] + x[:, 2] / 2  # bottom right x
+    y[:, 3] = x[:, 1] + x[:, 3] / 2  # bottom right y
     return y
 
-
-def tlwh2xyxy(x):
-    """Convert top-left [x, y, w, h] to [x1, y1, x2, y2]."""
+def xyxy2xywh(x):
+    # Convert nx4 boxes from [x1, y1, x2, y2] to [x, y, w, h] where xy1=top-left, xy2=bottom-right
     y = x.clone() if isinstance(x, torch.Tensor) else np.copy(x)
-
-    y[:, 2] = x[:, 0] + x[:, 2]
-    y[:, 3] = x[:, 1] + x[:, 3]
-
+    y[:, 0] = (x[:, 0] + x[:, 2]) / 2  # x center
+    y[:, 1] = (x[:, 1] + x[:, 3]) / 2  # y center
+    y[:, 2] = x[:, 2] - x[:, 0]  # width
+    y[:, 3] = x[:, 3] - x[:, 1]  # height
     return y
+
 
 class STrack(BaseTrack):
     shared_kalman = KalmanFilter()
@@ -177,6 +175,10 @@ class BYTETracker(object):
         self.buffer_size = int(frame_rate / 30.0 * track_buffer)
         self.max_time_lost = self.buffer_size
         self.kalman_filter = KalmanFilter()
+        # second-pass truncation diagnostics
+        self.second_pass_mismatch_frames = 0
+        self.second_pass_dropped_detections = 0
+        self.second_pass_max_mismatch = 0
 
     def update(self, dets, _):
         self.frame_id += 1
@@ -186,7 +188,7 @@ class BYTETracker(object):
         removed_stracks = []
 
         xyxys = dets[:, 0:4]
-        tlwh = xyxy2tlwh(xyxys)
+        xywh = xyxy2xywh(xyxys)
         confs = dets[:, 4]
         clss = dets[:, 5]
 
@@ -200,14 +202,30 @@ class BYTETracker(object):
 
         inds_second = np.logical_and(inds_low, inds_high)
 
-        dets_second = tlwh[inds_second]
-        dets = tlwh[remain_inds]
+        dets_second = xywh[inds_second]
+        dets = xywh[remain_inds]
 
         scores_keep = confs[remain_inds]
         scores_second = confs[inds_second]
 
         clss_keep = classes[remain_inds]
-        clss_second = classes[remain_inds]
+        clss_second = classes[inds_second]
+        
+        assert len(clss_second) == len(dets_second), (
+            "Second-pass detection/class mismatch: "
+            f"{len(dets_second)} detections vs "
+            f"{len(clss_second)} classes"
+        )
+        # Measure second-pass class/detection alignment without changing behaviour.
+        second_pass_mismatch = len(dets_second) - len(clss_second)
+        
+        if second_pass_mismatch > 0:
+            self.second_pass_mismatch_frames += 1
+            self.second_pass_dropped_detections += second_pass_mismatch
+            self.second_pass_max_mismatch = max(
+                self.second_pass_max_mismatch,
+                second_pass_mismatch,
+            )
 
         if len(dets) > 0:
             """Detections"""
@@ -314,7 +332,7 @@ class BYTETracker(object):
             tlwh = t.tlwh
             tid = t.track_id
             tlwh = np.expand_dims(tlwh, axis=0)
-            xyxy = tlwh2xyxy(tlwh)
+            xyxy = xywh2xyxy(tlwh)
             xyxy = np.squeeze(xyxy, axis=0)
             output.extend(xyxy)
             output.append(tid)
